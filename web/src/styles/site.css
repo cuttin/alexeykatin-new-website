@@ -51,6 +51,10 @@ figcaption{font-size:14px;color:var(--muted);margin-top:10px;line-height:1.55}
 .viz svg{width:100%;height:auto;display:block;overflow:visible}
 .viz .leg{display:flex;flex-wrap:wrap;gap:4px 18px;font-size:13px;color:var(--muted);margin-bottom:6px}
 .viz .leg i{display:inline-block;vertical-align:middle;margin-right:6px}
+.viz .ctl{display:flex;flex-wrap:wrap;align-items:center;gap:6px 8px;margin-bottom:10px;font-size:13px}
+.viz .ctl button{background:var(--chip);color:var(--fg);border:1px solid var(--line);border-radius:999px;padding:2px 12px;font:13px system-ui,sans-serif;cursor:pointer}
+.viz .ctl button:hover{border-color:var(--muted)}
+.viz .ctl .hint{color:var(--muted)}
 .viz .tip{position:absolute;pointer-events:none;background:var(--tip);border:1px solid var(--line);border-radius:6px;padding:6px 10px;font-size:13px;line-height:1.45;color:var(--fg);white-space:nowrap;box-shadow:0 2px 8px rgba(0,0,0,.15)}
 .crumb{font-size:14px;margin:0 0 16px}.crumb a{color:var(--muted);text-decoration:none}
 .note{font-size:14px;color:var(--muted);margin-top:16px}.note a{color:var(--muted)}
