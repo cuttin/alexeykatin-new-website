@@ -41,6 +41,10 @@ figcaption{font-size:14px;color:var(--muted);margin-top:10px;line-height:1.55}
 .toc{font-size:14px;color:var(--muted)}
 .toc a{color:var(--muted);margin-right:16px}
 .fc{padding-left:18px}.fc li{margin:6px 0}.fc span{color:var(--muted);font-size:14px;margin-left:6px}
+.tbl{width:100%;border-collapse:collapse;font-size:15px;margin:16px 0}
+.tbl th{color:var(--muted);font-weight:500;font-size:13px}
+.tbl th,.tbl td{text-align:left;padding:6px 8px 6px 0;border-bottom:1px solid var(--line);vertical-align:top}
+.tbl .n{text-align:right;font-variant-numeric:tabular-nums}
 .crumb{font-size:14px;margin:0 0 16px}.crumb a{color:var(--muted);text-decoration:none}
 .note{font-size:14px;color:var(--muted);margin-top:16px}.note a{color:var(--muted)}
 .proj{display:grid;grid-template-columns:200px 1fr;gap:24px;padding:24px 0;border-top:1px solid var(--line);border-bottom:1px solid var(--line);text-decoration:none;color:var(--fg)}

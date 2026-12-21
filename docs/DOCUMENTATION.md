@@ -8,6 +8,11 @@
 - The only link into `/memories/` is the "old travel notes" link on `/about/`. No menu item and no home-page link.
   The memories pages have no menu at all. They are still in the sitemap and indexable (deliberate).
 - Never link lakeoutlook or crossingforecast from this site.
+- `/projects/ercot-12cp/`: live ERCOT 12CP peak-day forecast. The page is static; its script fetches `latest.json`,
+  `status.json` and `scorecard.csv` from `https://data.alexeykatin.xyz/ercot-12cp/` (R2 bucket `public-data` on this
+  site's Cloudflare account, custom domain, CORS GET from https://alexeykatin.xyz only, so it does not load on
+  localhost). The files are written by the private repo cuttin/ercot-12cp-watch on its own schedule; the site is not
+  rebuilt for data updates. Text numbers on the page (backtest table, limits) are static and come from that repo's docs.
 
 ## Old URLs
 

@@ -1,0 +1,90 @@
+---
+// Live 12CP peak-day forecast. The numbers come from https://data.alexeykatin.xyz/ercot-12cp/ (R2), written by the
+// private job repo cuttin/ercot-12cp-watch; the page itself is static and fetches them in the browser.
+import Base from '../../layouts/Base.astro';
+const DATA = 'https://data.alexeykatin.xyz/ercot-12cp';
+---
+<Base title="Will today set ERCOT's 12CP peak? · Alexey Katin" description="A live, publicly scored forecast of the day each month's ERCOT 12CP transmission peak is set: today's probability, the month so far, and a monthly scorecard from January 2027." current="projects" ogType="article" ogImage="/img/projects/ercot_12cp_peaks.png">
+<p class="crumb"><a href="/projects/">← Projects</a></p>
+<h1>Will today set ERCOT's 12CP peak?</h1>
+<p class="lead">A live forecast of the day each month's ERCOT coincident peak is set, with every call published before the outcome and scored each month from January 2027.</p>
+<p>From 2027, Texas allocates transmission costs by each customer's demand during twelve intervals a year: the highest 30-minute system demand of every month, net of exports and battery charging (PUCT Project 58000, replacing the four summer peaks of 4CP). A site that curtails during those intervals pays less. The hard part is knowing, a few hours ahead, which day will turn out to be the month's peak, with a limited number of days a site can afford to curtail.</p>
+
+<h2 id="today">Today</h2>
+<div id="live" data-src={DATA}>
+<p class="note">Loading the latest run…</p>
+</div>
+<noscript><p class="note">The live numbers need JavaScript. The raw files are at <a href={`${DATA}/latest.json`}>latest.json</a> and <a href={`${DATA}/calls.csv`}>calls.csv</a>.</p></noscript>
+
+<h2 id="scorecard">Scorecard</h2>
+<p>One row per month from January 2027. A month counts as caught when the call on its peak day was an alert. The target is the model's own reconstruction of the 12CP interval from ERCOT's 5-minute data (two days behind); ERCOT's official report for the first 12CP year is due December 2027.</p>
+<div id="score"><p class="note">Loading…</p></div>
+
+<h2 id="method">How it works</h2>
+<p>Each day the model takes ERCOT's own 7-day load forecast (posted hourly) and asks how likely it is that today beats the month's highest day so far and every remaining day. It simulates 10,000 versions of the rest of the month: each forecast day is scaled by an error drawn from ERCOT's past forecast errors on similar days (same posting time and lead, similar forecast relative to recent peaks), adjusted for how far actual load has run from the forecast earlier the same day; days beyond the forecast horizon come from the same month of the last five years, scaled for load growth. Simulated peaks are reduced by the typical battery charging at that hour, because 12CP excludes it.</p>
+<p>The call is made once a day from the last forecast posted at least three hours before the expected peak hour. An alert means the probability is above a threshold set so that, on past data, it would have fired about six days a month in June to September and three in October to May.</p>
+<figure class="fig"><a href="/img/projects/ercot_12cp_peaks.png"><img loading="lazy" src="/img/projects/ercot_12cp_peaks.png" alt="ERCOT daily peak load from January 2025 to November 2026 with each month's peak day marked" width="1600" height="900"></a>
+<figcaption>ERCOT daily peak load (hourly, gross of battery charging), January 2025 to November 2026, with each month's peak day marked. Many months have several days within one or two percent of the peak, which is what makes the call hard.</figcaption></figure>
+
+<h3>Backtest</h3>
+<p>All tests were set up before seeing results (pass and fail lines written down and hashed first). Share of months whose peak day got an alert:</p>
+<table class="tbl">
+<thead><tr><th>Test</th><th>Window</th><th class="n">Months</th><th class="n">Caught</th><th class="n">Alerts per month</th></tr></thead>
+<tbody>
+<tr><td>Naive rule on ERCOT's day-ahead forecast</td><td>2024-01 to 2026-11</td><td class="n">35</td><td class="n">49%</td><td class="n">4.1</td></tr>
+<tr><td>Simulation model, untouched holdout</td><td>2019-01 to 2022-12</td><td class="n">48</td><td class="n">88-92%</td><td class="n">4.0</td></tr>
+<tr><td>Live model, all years</td><td>2019-01 to 2026-11</td><td class="n">95</td><td class="n">91%</td><td class="n">4.0</td></tr>
+<tr><td>Live model, 12CP target (net of batteries)</td><td>2023-01 to 2026-11</td><td class="n">47</td><td class="n">89%</td><td class="n">4.0</td></tr>
+</tbody></table>
+<p class="note">The holdout range is the spread over three simulation seeds. The last two rows reuse windows that were also used to choose the model, so they are optimistic; the live scorecard above is the real test.</p>
+
+<h3>What did not help</h3>
+<p>Gradient-boosted models (CatBoost) for ERCOT's forecast error with conformal calibration, and a CatBoost classifier for the peak day, both scored worse than the simulation on the holdout. NOAA's 6 to 10 day temperature outlooks did not change any decision. The forecast is almost entirely ERCOT's own; what the model adds is the comparison with the rest of the month.</p>
+
+<h3>Limits</h3>
+<ul class="fc">
+<li>Batteries. Excluding battery charging moved the month's peak day in 2 of the 12 months with data (March and September 2026). The model corrects for the average charging gap, not for a given day's charging.</li>
+<li>Everyone else curtailing. The history comes from the 4CP years, when large loads curtailed in summer only. On likely peak summer weekdays actual load came in 1.1 to 1.5% below ERCOT's forecast, consistent with that response. Under 12CP it may spread to every month and move peaks to other days.</li>
+<li>Small numbers. One month is about 8 percentage points of a 12-month score.</li>
+</ul>
+<p class="note">Data: ERCOT Public API (NP3-565 load forecasts, NP6-345 and NP6-235 actual load, NP3-910 generation, DC-tie and battery data). Not advice; nothing here is a recommendation to curtail.</p>
+
+<script is:inline>
+(function () {
+  var box = document.getElementById('live'), src = box.dataset.src;
+  function el(t, h) { var e = document.createElement(t); if (h != null) e.innerHTML = h; return e; }
+  function fmt(n) { return n == null ? '' : Number(n).toLocaleString('en-US'); }
+  function pct(p) { return p == null ? 'n/a' : (p < 0.001 ? '<0.1%' : (100 * p).toFixed(1) + '%'); }
+  function he(h) { return 'HE' + h; }
+  Promise.all([fetch(src + '/latest.json', { cache: 'no-cache' }).then(function (r) { return r.json(); }),
+               fetch(src + '/status.json', { cache: 'no-cache' }).then(function (r) { return r.json(); })])
+    .then(function (v) {
+      var L = v[0], S = v[1];
+      box.innerHTML = '';
+      var c = L.call;
+      var head = c ? (c.alert ? 'Alert: today is a likely monthly peak.' : 'No alert today.') : 'Today’s call is not made yet.';
+      box.appendChild(el('p', '<b>' + head + '</b> Probability that ' + L.date + ' is the month’s peak day: <b>' + pct(c ? c.p : L.p_today) + '</b>' +
+        (c ? ' (from the ' + c.posting_time + ' CT forecast, threshold ' + pct(c.threshold) + ')' : ' (latest forecast, call pending)') + '.'));
+      if (L.month_to_date_max_mw) box.appendChild(el('p', 'Month so far: highest daily peak ' + fmt(L.month_to_date_max_mw) + ' MW on ' + L.month_to_date_max_day + ' (net of battery charging where ERCOT data are in).'));
+      if (L.outlook && L.outlook.length) {
+        var t = '<table class="tbl"><thead><tr><th>Day</th><th class="n">ERCOT forecast peak, MW</th><th class="n">Hour</th></tr></thead><tbody>';
+        L.outlook.forEach(function (o) { t += '<tr><td>' + o.date + '</td><td class="n">' + fmt(o.forecast_max_mw) + '</td><td class="n">' + he(o.forecast_peak_he) + '</td></tr>'; });
+        box.appendChild(el('div', t + '</tbody></table>'));
+      }
+      var stale = (Date.now() - Date.parse(S.last_ok_ct + ':00-06:00')) > 4 * 3600 * 1000;
+      box.appendChild(el('p', '<span class="note">Last run ' + S.last_run_ct.replace('T', ' ') + ' CT' + (S.ok ? '' : ' (had problems)') + (stale ? '; data may be out of date' : '') +
+        ' · <a href="' + src + '/calls.csv">all calls</a> · <a href="' + src + '/latest.json">latest.json</a></span>'));
+    })
+    .catch(function () { box.innerHTML = '<p class="note">The live data could not be loaded.</p>'; });
+  fetch(src + '/scorecard.csv', { cache: 'no-cache' }).then(function (r) { return r.text(); }).then(function (txt) {
+    var rows = txt.trim().split('\n').slice(1).filter(Boolean).map(function (l) { return l.split(','); });
+    var box2 = document.getElementById('score');
+    if (!rows.length) { box2.innerHTML = '<p class="note">No scored months yet: the first is January 2027.</p>'; return; }
+    var t = '<table class="tbl"><thead><tr><th>Month</th><th>Peak day</th><th class="n">Peak, MW</th><th>Caught</th><th class="n">Alerts</th></tr></thead><tbody>';
+    rows.forEach(function (r) { t += '<tr><td>' + r[0] + (r[1] === 'True' ? '' : ' (so far)') + '</td><td>' + r[2] + '</td><td class="n">' + fmt(r[3]) + '</td><td>' +
+      (r[4] === 'True' ? 'yes' : r[4] === 'False' ? 'no' : '') + '</td><td class="n">' + r[5] + '</td></tr>'; });
+    box2.innerHTML = t + '</tbody></table>';
+  }).catch(function () { document.getElementById('score').innerHTML = '<p class="note">The scorecard could not be loaded.</p>'; });
+})();
+</script>
+</Base>

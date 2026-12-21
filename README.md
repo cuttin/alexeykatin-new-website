@@ -7,7 +7,7 @@ Russian travel notes from japanforayear.ru at `/memories/`. Astro static site on
 
 | Path | What |
 |---|---|
-| `web/src/pages/` | Pages: `index`, `about`, `cv`, `projects/`, `memories/` (timeline + one page per note), `404` |
+| `web/src/pages/` | Pages: `index`, `about`, `cv`, `projects/` (estuary research, live ERCOT 12CP forecast), `memories/` (timeline + one page per note), `404` |
 | `web/src/layouts/Base.astro` | Shared head, header menu, theme switch, footer |
 | `web/src/styles/site.css` | All styles; dark and light theme tokens |
 | `web/src/content/memories/<stem>/` | One old post: `index.md` plus its photos `01.jpg`, `02.jpg`, ... |
