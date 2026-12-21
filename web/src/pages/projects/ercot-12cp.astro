@@ -38,15 +38,6 @@ const DATA = 'https://data.alexeykatin.xyz/ercot-12cp';
 </tbody></table>
 <p class="note">The holdout range is the spread over three simulation seeds. The last two rows reuse windows that were also used to choose the model, so they are optimistic; the live scorecard above is the real test.</p>
 
-<h3>What did not help</h3>
-<p>Gradient-boosted models (CatBoost) for ERCOT's forecast error with conformal calibration, and a CatBoost classifier for the peak day, both scored worse than the simulation on the holdout. NOAA's 6 to 10 day temperature outlooks did not change any decision. The forecast is almost entirely ERCOT's own; what the model adds is the comparison with the rest of the month.</p>
-
-<h3>Limits</h3>
-<ul class="fc">
-<li>Batteries. Excluding battery charging moved the month's peak day in 2 of the 12 months with data (March and September 2026). The model corrects for the average charging gap, not for a given day's charging.</li>
-<li>Everyone else curtailing. The history comes from the 4CP years, when large loads curtailed in summer only. On likely peak summer weekdays actual load came in 1.1 to 1.5% below ERCOT's forecast, consistent with that response. Under 12CP it may spread to every month and move peaks to other days.</li>
-<li>Small numbers. One month is about 8 percentage points of a 12-month score.</li>
-</ul>
 <p class="note">Data: ERCOT Public API (NP3-565 load forecasts, NP6-345 and NP6-235 actual load, NP3-910 generation, DC-tie and battery data). Not advice; nothing here is a recommendation to curtail.</p>
 
 <script is:inline>

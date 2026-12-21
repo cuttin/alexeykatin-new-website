@@ -12,7 +12,7 @@
   `status.json` and `scorecard.csv` from `https://data.alexeykatin.xyz/ercot-12cp/` (R2 bucket `public-data` on this
   site's Cloudflare account, custom domain, CORS GET from https://alexeykatin.xyz only, so it does not load on
   localhost). The files are written by the private repo cuttin/ercot-12cp-watch on its own schedule; the site is not
-  rebuilt for data updates. Text numbers on the page (backtest table, limits) are static and come from that repo's docs.
+  rebuilt for data updates. Text numbers on the page (backtest table) are static and come from that repo's docs.
 
 ## Old URLs
 
