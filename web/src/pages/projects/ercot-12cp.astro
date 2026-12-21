@@ -16,6 +16,10 @@ const DATA = 'https://data.alexeykatin.xyz/ercot-12cp';
 </div>
 <noscript><p class="note">The live numbers need JavaScript. The raw files are at <a href={`${DATA}/latest.json`}>latest.json</a> and <a href={`${DATA}/calls.csv`}>calls.csv</a>.</p></noscript>
 
+<h2 id="recent">Last 60 days</h2>
+<p>What was called each day and what happened: the actual daily peak, the days the call was an alert, and each month's peak day. Calls before December 21, 2026 come from the same model run on past data with only the information available on each day (backtest); later calls are live.</p>
+<div id="retro" class="viz"><p class="note">Loading…</p></div>
+
 <h2 id="scorecard">Scorecard</h2>
 <p>One row per month from January 2027. A month counts as caught when the call on its peak day was an alert. The target is the model's own reconstruction of the 12CP interval from ERCOT's 5-minute data (two days behind); ERCOT's official report for the first 12CP year is due December 2027.</p>
 <div id="score"><p class="note">Loading…</p></div>
@@ -76,6 +80,68 @@ const DATA = 'https://data.alexeykatin.xyz/ercot-12cp';
       (r[4] === 'True' ? 'yes' : r[4] === 'False' ? 'no' : '') + '</td><td class="n">' + r[5] + '</td></tr>'; });
     box2.innerHTML = t + '</tbody></table>';
   }).catch(function () { document.getElementById('score').innerHTML = '<p class="note">The scorecard could not be loaded.</p>'; });
+
+  // Last 60 days: daily peak line, alert days (filled dots), month peak days (rings); hover for the day's numbers.
+  fetch(src + '/retro.json', { cache: 'no-cache' }).then(function (r) { return r.json(); }).then(function (R) {
+    var D = R.days, root = document.getElementById('retro'), NS = 'http://www.w3.org/2000/svg';
+    if (!D.length) { root.innerHTML = '<p class="note">No data yet.</p>'; return; }
+    var W = Math.max(320, Math.min(720, root.clientWidth || 720)), H = W < 500 ? 220 : 260;   // drawn at real width so text stays 12px
+    var m = { l: 36, r: 10, t: 10, b: 28 }, iw = W - m.l - m.r, ih = H - m.t - m.b;
+    var lo = Math.min.apply(null, D.map(function (d) { return d.peak_mw; })), hi = Math.max.apply(null, D.map(function (d) { return d.peak_mw; }));
+    var y0 = Math.floor(lo / 5000) * 5, y1 = Math.ceil(hi / 5000) * 5;            // GW, 5 GW steps
+    function X(i) { return m.l + (D.length === 1 ? iw / 2 : i * iw / (D.length - 1)); }
+    function Y(mw) { return m.t + ih - (mw / 1000 - y0) / (y1 - y0) * ih; }
+    function node(t, a) { var e = document.createElementNS(NS, t); for (var k in a) e.setAttribute(k, a[k]); return e; }
+    var svg = node('svg', { viewBox: '0 0 ' + W + ' ' + H, role: 'img', 'aria-label': 'Daily peak load for the last 60 days with alert days and monthly peak days marked' });
+    for (var g = y0; g <= y1; g += 5) {
+      svg.appendChild(node('line', { x1: m.l, x2: W - m.r, y1: Y(g * 1000), y2: Y(g * 1000), stroke: 'var(--grid)', 'stroke-width': 1 }));
+      var tl = node('text', { x: m.l - 8, y: Y(g * 1000) + 4, 'text-anchor': 'end', 'font-size': 12, fill: 'var(--muted)' }); tl.textContent = g; svg.appendChild(tl);
+    }
+    D.forEach(function (d, i) {                                                     // month starts and the switch to live calls
+      var first = i === 0 || d.date.slice(0, 7) !== D[i - 1].date.slice(0, 7);
+      var nxt = D.findIndex(function (e, j) { return j > i && e.date.slice(0, 7) !== d.date.slice(0, 7); });
+      if (first && (nxt < 0 || X(nxt) - X(i) > 64)) {                              // skip a label with no room before the next month
+        var t = node('text', { x: X(i) + (i === 0 ? 0 : 4), y: H - 8, 'font-size': 12, fill: 'var(--muted)' });
+        t.textContent = new Date(d.date + 'T12:00:00').toLocaleString('en-US', { month: 'short', year: 'numeric' }); svg.appendChild(t);
+      }
+      if (first && i > 0) svg.appendChild(node('line', { x1: X(i), x2: X(i), y1: m.t, y2: m.t + ih, stroke: 'var(--grid)', 'stroke-width': 1 }));
+      if (d.source === 'live' && (i === 0 || D[i - 1].source !== 'live')) {
+        svg.appendChild(node('line', { x1: X(i), x2: X(i), y1: m.t, y2: m.t + ih, stroke: 'var(--muted)', 'stroke-width': 1, 'stroke-dasharray': '3 3' }));
+        var lt = node('text', { x: X(i) - 4, y: m.t + 12, 'text-anchor': 'end', 'font-size': 12, fill: 'var(--muted)' }); lt.textContent = 'live calls →'; svg.appendChild(lt);
+      }
+    });
+    svg.appendChild(node('polyline', { points: D.map(function (d, i) { return X(i) + ',' + Y(d.peak_mw); }).join(' '), fill: 'none', stroke: 'var(--s1)', 'stroke-width': 2, 'stroke-linejoin': 'round' }));
+    D.forEach(function (d, i) {
+      if (d.month_peak_so_far) svg.appendChild(node('circle', { cx: X(i), cy: Y(d.peak_mw), r: 8, fill: 'none', stroke: 'var(--ink)', 'stroke-width': 2 }));
+      if (d.alert) svg.appendChild(node('circle', { cx: X(i), cy: Y(d.peak_mw), r: 4.5, fill: 'var(--s2)', stroke: 'var(--bg)', 'stroke-width': 2 }));
+    });
+    var tip = document.createElement('div'); tip.className = 'tip'; tip.hidden = true;
+    var hl = node('line', { y1: m.t, y2: m.t + ih, stroke: 'var(--muted)', 'stroke-width': 1, visibility: 'hidden' }); svg.appendChild(hl);
+    var step = D.length > 1 ? iw / (D.length - 1) : iw;
+    D.forEach(function (d, i) {                                                     // hit targets wider than the marks
+      var hit = node('rect', { x: X(i) - step / 2, y: m.t, width: step, height: ih, fill: 'transparent' });
+      hit.addEventListener('mouseenter', function () {
+        hl.setAttribute('x1', X(i)); hl.setAttribute('x2', X(i)); hl.setAttribute('visibility', 'visible');
+        tip.innerHTML = '<b>' + d.date + '</b>' + (d.month_peak_so_far ? ' · month’s peak day' : '') + '<br>Peak ' + fmt(d.peak_mw) + ' MW (' + d.basis + ')<br>' +
+          (d.p == null ? 'No call' : 'Called ' + pct(d.p) + ' vs threshold ' + pct(d.threshold) + ': ' + (d.alert ? 'alert' : 'no alert')) + ' (' + d.source + ')';
+        tip.hidden = false;
+        var bx = root.getBoundingClientRect(), sx = bx.width / W, px = X(i) * sx;
+        var tw = tip.offsetWidth, th = tip.offsetHeight;
+        tip.style.left = Math.max(0, Math.min(px - tw / 2, bx.width - tw)) + 'px'; tip.style.top = (Y(d.peak_mw) * sx - th - 12) + 'px';
+      });
+      hit.addEventListener('mouseleave', function () { tip.hidden = true; hl.setAttribute('visibility', 'hidden'); });
+      svg.appendChild(hit);
+    });
+    root.innerHTML = '<div class="leg"><span><i style="width:18px;height:2px;background:var(--s1)"></i>daily peak, GW</span>' +
+      '<span><i style="width:9px;height:9px;border-radius:50%;background:var(--s2)"></i>alert day</span>' +
+      '<span><i style="width:12px;height:12px;border-radius:50%;border:2px solid var(--ink);box-sizing:border-box"></i>month’s peak day</span></div>';
+    root.appendChild(svg); root.appendChild(tip);
+    var n = D.filter(function (d) { return d.alert; }).length, pk = D.filter(function (d) { return d.month_peak_so_far; }), hit2 = pk.filter(function (d) { return d.alert; }).length;
+    var t = '<details><summary class="note">Table and summary</summary><p class="note">' + n + ' alert days in ' + D.length + ' days; ' + hit2 + ' of ' + pk.length +
+      ' monthly peak days in this window had an alert (months still in progress count their peak so far).</p><table class="tbl"><thead><tr><th>Day</th><th class="n">Peak, MW</th><th class="n">P</th><th>Call</th><th>Source</th></tr></thead><tbody>';
+    D.slice().reverse().forEach(function (d) { t += '<tr><td>' + d.date + (d.month_peak_so_far ? ' (month peak)' : '') + '</td><td class="n">' + fmt(d.peak_mw) + '</td><td class="n">' + pct(d.p) + '</td><td>' + (d.alert ? 'alert' : d.p == null ? '' : 'no') + '</td><td>' + d.source + '</td></tr>'; });
+    root.insertAdjacentHTML('beforeend', t + '</tbody></table></details>');
+  }).catch(function () { document.getElementById('retro').innerHTML = '<p class="note">The last 60 days could not be loaded.</p>'; });
 })();
 </script>
 </Base>
