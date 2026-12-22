@@ -17,7 +17,7 @@ const DATA = 'https://data.alexeykatin.xyz/ercot-12cp';
 <noscript><p class="note">The live numbers need JavaScript. The raw files are at <a href={`${DATA}/latest.json`}>latest.json</a> and <a href={`${DATA}/calls.csv`}>calls.csv</a>.</p></noscript>
 
 <h2 id="recent">Last 60 days</h2>
-<p>What was called each day and what happened: the actual daily peak, ERCOT's forecast of it that the day's call used (dashed, continuing as ERCOT's latest forecast for the week ahead), the days the call was an alert, and each month's peak day. Calls before December 21, 2026 come from the same model run on past data with only the information available on each day (backtest); later calls are live.</p>
+<p>What was called each day and what happened: the actual daily peak, ERCOT's forecast of it that the day's call used (dashed, continuing as ERCOT's latest forecast for the week ahead), the shaded range that should contain the actual peak 90% of the time, the days the call was an alert, and each month's peak day. Calls before December 21, 2026 come from the same model run on past data with only the information available on each day (backtest); later calls are live.</p>
 <div id="retro" class="viz"><p class="note">Loading…</p></div>
 
 <h2 id="scorecard">Scorecard</h2>
@@ -27,9 +27,9 @@ const DATA = 'https://data.alexeykatin.xyz/ercot-12cp';
 <h2 id="method">How it works</h2>
 <p>Each day the model takes ERCOT's own 7-day load forecast (posted hourly) and asks how likely it is that today beats the month's highest day so far and every remaining day. It simulates 10,000 versions of the rest of the month: each forecast day is scaled by an error drawn from ERCOT's past forecast errors on similar days (same posting time and lead, similar forecast relative to recent peaks), adjusted for how far actual load has run from the forecast earlier the same day; days beyond the forecast horizon come from the same month of the last five years, scaled for load growth. Simulated peaks are reduced by the typical battery charging at that hour, because 12CP excludes it.</p>
 <p>The call is made once a day from the last forecast posted at least three hours before the expected peak hour. An alert means the model's score is above a threshold set so that, on past data, it would have fired about six days a month in June to September and three in October to May.</p>
-<p>The raw score ranks days well but understates the middle of the range: on 2017-2026 backtest days, days scored 5-10% turned out to be the month's peak 15% of the time. The chance shown is the score mapped onto what actually happened in earlier months (a monotone map, so it does not change which days get alerts); on 2019-2026 the mapped chance matches observed frequencies within sampling error in six of seven ranges. The 80% range around ERCOT's forecast, and the 80% set of likely peak hours, come from ERCOT's own past errors at the same posting time, lead and season (split-conformal); on 2019-2026 the range contained the actual peak 80-81% of the time at every lead and in both seasons, and the hour set contained the actual peak hour 82-86% of the time (usually ERCOT's hour plus or minus one).</p>
+<p>The raw score ranks days well but understates the middle of the range: on 2017-2026 backtest days, days scored 5-10% turned out to be the month's peak 15% of the time. The chance shown is the score mapped onto what actually happened in earlier months (a monotone map, so it does not change which days get alerts); on 2019-2026 the mapped chance matches observed frequencies within sampling error in six of seven ranges. The 90% range around ERCOT's forecast, and the 90% set of likely peak hours, come from ERCOT's own past errors at the same posting time, lead and season, using only errors from before the forecast month (split-conformal); past days on the charts use the forecast the call used and the same rule. On 2019-2026 backtest postings (115,600 posting-days) the range contained ERCOT's actual hourly peak 90-91% of the time at every lead 0-7 and in both seasons, and the hour set contained the actual peak hour 90-94% of the time. In summer the hour set is usually ERCOT's hour plus or minus one; in winter it averages seven hours, because morning and evening peaks are close.</p>
 <div id="hist" class="viz"><p class="note">Loading…</p></div>
-<p class="note">ERCOT daily peak load since January 2025, actual and as forecast by ERCOT on the day of the call, with each month's peak day marked: actual is 30-minute and net of battery charging from December 2025, hourly before. Many months have several days within one or two percent of the peak, which is what makes the call hard.</p>
+<p class="note">ERCOT daily peak load since January 2025, actual and as forecast by ERCOT on the day of the call with its 90% range, and each month's peak day marked: actual is 30-minute and net of battery charging from December 2025, hourly before. Many months have several days within one or two percent of the peak, which is what makes the call hard.</p>
 
 <h3>Backtest</h3>
 <p>All tests were set up before seeing results (pass and fail lines written down and hashed first). Share of months whose peak day got an alert:</p>
@@ -70,9 +70,9 @@ const DATA = 'https://data.alexeykatin.xyz/ercot-12cp';
         (c ? ' (from the ' + c.posting_time + ' CT forecast; model score ' + pct(c.p) + ' vs alert threshold ' + pct(c.threshold) + ')' : ' (latest forecast, call pending)') + '.'));
       if (L.month_to_date_max_mw) box.appendChild(el('p', 'Month so far: highest daily peak ' + fmt(L.month_to_date_max_mw) + ' MW on ' + L.month_to_date_max_day + ' (net of battery charging where ERCOT data are in).'));
       if (L.outlook && L.outlook.length) {
-        var t = '<table class="tbl"><thead><tr><th>Day</th><th class="n">ERCOT forecast peak, MW</th><th class="n">80% range, MW</th><th class="n">Hour</th><th class="n">80% likely hours</th></tr></thead><tbody>';
+        var t = '<table class="tbl"><thead><tr><th>Day</th><th class="n">ERCOT forecast peak, MW</th><th class="n">90% range, MW</th><th class="n">Hour</th><th class="n">90% likely hours</th></tr></thead><tbody>';
         L.outlook.forEach(function (o) { t += '<tr><td>' + o.date + '</td><td class="n">' + fmt(o.forecast_max_mw) + '</td><td class="n">' +
-          (o.band80_lo_mw != null ? fmt(o.band80_lo_mw) + '-' + fmt(o.band80_hi_mw) : '') + '</td><td class="n">' + he(o.forecast_peak_he) + '</td><td class="n">' + hrs(o.peak_he80) + '</td></tr>'; });
+          (o.band90_lo_mw != null ? fmt(o.band90_lo_mw) + '-' + fmt(o.band90_hi_mw) : '') + '</td><td class="n">' + he(o.forecast_peak_he) + '</td><td class="n">' + hrs(o.peak_he90) + '</td></tr>'; });
         box.appendChild(el('div', t + '</tbody></table>'));
       }
       var stale = (Date.now() - Date.parse(S.last_ok_ct + ':00-06:00')) > 4 * 3600 * 1000;
@@ -101,7 +101,7 @@ const DATA = 'https://data.alexeykatin.xyz/ercot-12cp';
     var s = '<b>' + d.date + '</b>' + (d.month_peak ? ' · month’s peak day' : '') + (d.actual == null ? ' · ahead' : '');
     if (d.actual != null) s += '<br>Actual peak ' + fmt(d.actual) + ' MW' + (d.basis ? ' (' + d.basis + ')' : '');
     if (d.fcst != null) s += '<br>ERCOT forecast ' + fmt(d.fcst) + ' MW' + (d.he ? ' at ' + he(d.he) : '');
-    if (d.lo != null) s += '<br>80% range ' + fmt(d.lo) + '-' + fmt(d.hi) + ' MW' + (d.hrs && d.hrs.length ? ', likely ' + hrs(d.hrs) : '');
+    if (d.lo != null) s += '<br>90% range ' + fmt(d.lo) + '-' + fmt(d.hi) + ' MW' + (d.hrs && d.hrs.length ? ', likely ' + hrs(d.hrs) : '');
     if (d.chance != null) s += '<br>Chance of month’s peak ' + pct(d.chance);
     if (d.p != null) s += '<br>' + (d.alert == null && d.actual == null && !d.decided ? 'Model score so far ' + pct(d.p) + ' (call pending)' :
       'Model score ' + pct(d.p) + ' vs threshold ' + pct(d.threshold) + ': ' + (d.alert ? 'alert' : 'no alert')) + (d.source ? ' (' + d.source + ')' : '');
@@ -124,7 +124,7 @@ const DATA = 'https://data.alexeykatin.xyz/ercot-12cp';
     var leg = document.createElement('div'); leg.className = 'leg';
     leg.innerHTML = '<span><i style="width:18px;height:2px;background:var(--s1)"></i>actual daily peak, GW</span>' +
       '<span><i style="width:18px;border-top:2px dashed var(--s3)"></i>ERCOT forecast</span>' +
-      '<span><i style="width:14px;height:10px;background:var(--s3);opacity:.25"></i>80% range ahead</span>' +
+      '<span><i style="width:14px;height:10px;background:var(--s3);opacity:.25"></i>90% range</span>' +
       (o.alerts ? '<span><i style="width:9px;height:9px;border-radius:50%;background:var(--s2)"></i>alert day</span>' : '') +
       '<span><i style="width:12px;height:12px;border-radius:50%;border:2px solid var(--ink);box-sizing:border-box"></i>month’s peak day</span>';
     root.appendChild(leg); root.appendChild(svgBox); root.appendChild(tip);
@@ -171,9 +171,11 @@ const DATA = 'https://data.alexeykatin.xyz/ercot-12cp';
         if (seg.length) out.push(seg);
         out.forEach(function (s) { if (s.length > 1) svg.appendChild(node('polyline', Object.assign({ points: s.join(' '), fill: 'none', 'stroke-linejoin': 'round' }, attrs))); });
       }
-      var bi = []; V.forEach(function (d, i) { if (d.lo != null) bi.push(i); });                 // 80% band, days ahead
-      if (bi.length > 1) svg.appendChild(node('polygon', { fill: 'var(--s3)', 'fill-opacity': 0.15, stroke: 'none',
-        points: bi.map(function (i) { return X(i) + ',' + Y(V[i].hi); }).concat(bi.slice().reverse().map(function (i) { return X(i) + ',' + Y(V[i].lo); })).join(' ') }));
+      var bi = [], bs = [];                                                                    // 90% band, one polygon per run of days
+      V.forEach(function (d, i) { if (d.lo != null) bi.push(i); else if (bi.length) { bs.push(bi); bi = []; } });
+      if (bi.length) bs.push(bi);
+      bs.forEach(function (b) { if (b.length > 1) svg.appendChild(node('polygon', { fill: 'var(--s3)', 'fill-opacity': 0.15, stroke: 'none',
+        points: b.map(function (i) { return X(i) + ',' + Y(V[i].hi); }).concat(b.slice().reverse().map(function (i) { return X(i) + ',' + Y(V[i].lo); })).join(' ') })); });
       var sw = n > 300 ? 1.5 : 2;
       line('fcst', { stroke: 'var(--s3)', 'stroke-width': sw, 'stroke-dasharray': '5 4' });
       line('actual', { stroke: 'var(--s1)', 'stroke-width': sw });
@@ -220,7 +222,7 @@ const DATA = 'https://data.alexeykatin.xyz/ercot-12cp';
   var aheadP = fetch(src + '/latest.json', { cache: 'no-cache' }).then(function (r) { return r.json(); })
     .then(function (L) { return (L.outlook || []).map(function (o, k) {
       var c = k === 0 ? L.call : null;
-      return { date: o.date, actual: null, fcst: o.forecast_max_mw, he: o.forecast_peak_he, decided: !!c, lo: o.band80_lo_mw, hi: o.band80_hi_mw, hrs: o.peak_he80,
+      return { date: o.date, actual: null, fcst: o.forecast_max_mw, he: o.forecast_peak_he, decided: !!c, lo: o.band90_lo_mw, hi: o.band90_hi_mw, hrs: o.peak_he90,
                chance: k === 0 ? (c ? c.chance : L.chance_today) : null,
                p: k === 0 ? (c ? c.p : L.p_today) : null, threshold: c ? c.threshold : null, alert: c ? !!c.alert : null, source: c ? 'live' : null }; }); })
     .catch(function () { return []; });
@@ -229,7 +231,7 @@ const DATA = 'https://data.alexeykatin.xyz/ercot-12cp';
   // Last 60 days: what was called and what happened.
   Promise.all([fetch(src + '/retro.json', { cache: 'no-cache' }).then(function (r) { return r.json(); }), aheadP]).then(function (v) {
     var root = document.getElementById('retro');
-    var D = v[0].days.map(function (d) { return { date: d.date, actual: d.peak_mw, basis: d.basis, fcst: d.forecast_mw, he: d.forecast_he, decided: true,
+    var D = v[0].days.map(function (d) { return { date: d.date, actual: d.peak_mw, basis: d.basis, fcst: d.forecast_mw, he: d.forecast_he, decided: true, lo: d.band90_lo_mw, hi: d.band90_hi_mw, hrs: d.peak_he90,
       p: d.p, threshold: d.threshold, alert: d.alert, source: d.source, month_peak: d.month_peak_so_far }; });
     if (!D.length) { root.innerHTML = '<p class="note">No data yet.</p>'; return; }
     var past = D.length; D = ahead(D, v[1]);
@@ -245,7 +247,7 @@ const DATA = 'https://data.alexeykatin.xyz/ercot-12cp';
   // Daily peaks since January 2025 (zoomable).
   Promise.all([fetch(src + '/history.json', { cache: 'no-cache' }).then(function (r) { return r.json(); }), aheadP]).then(function (v) {
     var root = document.getElementById('hist');
-    var D = v[0].days.map(function (r) { return { date: r[0], actual: r[1], basis: r[2] === 1 ? '30-min, net of battery charging' : 'hourly, gross', month_peak: r[3] === 1, fcst: r[4] }; });
+    var D = v[0].days.map(function (r) { return { date: r[0], actual: r[1], basis: r[2] === 1 ? '30-min, net of battery charging' : 'hourly, gross', month_peak: r[3] === 1, fcst: r[4], lo: r[5], hi: r[6] }; });
     D = ahead(D, v[1].map(function (f) { return Object.assign({}, f, { p: null, alert: null }); }));
     chart(root, D, { zoom: true, aria: 'ERCOT actual and forecast daily peak load since January 2025 with each month’s peak day marked' });
     var t = '<details><summary class="note">Monthly peaks as a table</summary><table class="tbl"><thead><tr><th>Month</th><th>Peak day</th><th class="n">Peak, MW</th><th class="n">Forecast that day, MW</th></tr></thead><tbody>';
