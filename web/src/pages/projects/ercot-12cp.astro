@@ -146,10 +146,13 @@ const DATA = 'https://data.alexeykatin.xyz/ercot-12cp';
         var lt = node('text', { x: before ? X(i) - 4 : X(i) + 4, y: m.t + 12, 'text-anchor': before ? 'end' : 'start', 'font-size': 12, fill: 'var(--muted)' });
         lt.textContent = label; svg.appendChild(lt);
       }
+      var iToday = -1, iLive = -1;
       V.forEach(function (d, i) {
-        if (o.alerts && d.source === 'live' && d.actual != null && (i === 0 || V[i - 1].source !== 'live')) vline(i, 'live calls →', true);
-        if (d.actual == null && i > 0 && V[i - 1].actual != null) vline(i, 'today', false);
+        if (o.alerts && d.source === 'live' && d.actual != null && (i === 0 || V[i - 1].source !== 'live')) iLive = i;
+        if (d.actual == null && i > 0 && V[i - 1].actual != null) iToday = i;
       });
+      if (iToday >= 0) vline(iToday, 'today', false);
+      if (iLive >= 0 && (iToday < 0 || X(iToday) - X(iLive) >= 60)) vline(iLive, 'live calls →', true);   // only with room before "today"
       function line(key, attrs) {
         var seg = [], out = [];
         V.forEach(function (d, i) { if (d[key] != null) seg.push(X(i) + ',' + Y(d[key])); else if (seg.length) { out.push(seg); seg = []; } });
