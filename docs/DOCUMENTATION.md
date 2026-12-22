@@ -15,7 +15,8 @@
   rebuilt for data updates. Text numbers on the page (backtest table, calibration and band coverage) are static and
   come from that repo's docs. The headline number is the calibrated chance (`chance_today` / `call.chance`); the call's
   raw model score and threshold are shown beside it. The week-ahead table and the charts show the 80% range
-  (`band80_lo_mw`, `band80_hi_mw`); a page built before those fields existed simply omits them.
+  (`band80_lo_mw`, `band80_hi_mw`) and the 80% likely peak hours (`peak_he80`); a page built before those fields
+  existed simply omits them.
   To preview with local data: build, copy `dist/`, point the page's `data-src` at a local server that sends
   `Access-Control-Allow-Origin: *`.
 
