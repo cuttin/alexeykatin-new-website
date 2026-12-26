@@ -1,0 +1,335 @@
+---
+// Live interconnection-queue forecasts. Data: the public repo cuttin/iso-queue-watch (data/public/), written by its
+// monthly job; the page is static and reads the files in the browser. ?data=<url> points it at another copy (testing).
+import Base from '../../layouts/Base.astro';
+const DATA = 'https://raw.githubusercontent.com/cuttin/iso-queue-watch/main/data/public';
+const REPO = 'https://github.com/cuttin/iso-queue-watch';
+---
+<Base title="Which queued power projects will come online? · Alexey Katin" description="Monthly, publicly scored forecasts of which projects in the PJM, CAISO, SPP and ERCOT interconnection queues reach commercial operation within 6, 12 and 24 months." current="projects" ogType="article" ogImage="/img/projects/queue_watch_intro.png">
+<style is:global>
+.qw .viz{--s4:#c98500;--s5:#d55181}
+:root[data-theme="light"] .qw .viz{--s4:#eda100;--s5:#e87ba4}
+@media (prefers-color-scheme: light){:root:not([data-theme="dark"]) .qw .viz{--s4:#eda100;--s5:#e87ba4}}
+.qw .ctl input{background:var(--bg);color:var(--fg);border:1px solid var(--line);border-radius:6px;padding:4px 10px;font:14px system-ui,sans-serif;min-width:220px}
+.qw .ctl button.on{border-color:var(--strong);color:var(--strong)}
+.qw .bar{display:inline-block;height:8px;border-radius:0 4px 4px 0;background:var(--s1);vertical-align:middle;margin-right:6px}
+.qw details{margin:6px 0 0;font-size:14px}.qw details summary{color:var(--muted);cursor:pointer}
+.qw .tblwrap{overflow-x:auto}
+.qw .tbl td.p{white-space:nowrap}
+.qw .multi{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:8px 24px}
+.qw .multi h4{margin:8px 0 0;font-size:14px;color:var(--strong);font-weight:600}
+</style>
+<div class="qw" id="qw" data-src={DATA}>
+<p class="crumb"><a href="/projects/">← Projects</a></p>
+<h1>Which queued power projects will come online?</h1>
+<p class="lead">For every project waiting in the PJM, CAISO, SPP and ERCOT interconnection queues: the chance it starts commercial operation within 6, 12 and 24 months. Updated monthly, frozen before the outcomes are known, and scored in public.</p>
+<p>Interconnection queues list thousands of projects, and most of them will never be built. A project's own proposed date is a weak guide: of the projects that did come online in 2021-2025, <span data-k="share_late">most</span> did so after the date they had listed at the start of the year, typically <span data-k="median_late">about six months</span> later. These forecasts use the queue's own public data to say which projects are likely to make it, and when.</p>
+
+<h2 id="next">The next 12 months</h2>
+<p>How many projects and megawatts each market should expect to reach commercial operation within 12 months of the latest forecast. "Expected" adds up the chances: ten projects at 10% each count as one expected project.</p>
+<div id="next-tbl"><p class="note">Loading…</p></div>
+<div id="mw" class="viz"><p class="note">Loading…</p></div>
+
+<h2 id="lookup">Look up a project</h2>
+<p>Search by name, queue ID, county or state. The chance is for commercial operation within each window, counted from the forecast date shown under the table. Projects with a signed interconnection agreement and a proposed date in the next year or two have the best odds; projects still in study rarely come online within a year.</p>
+<div id="find" class="viz"><p class="note">Loading…</p></div>
+
+<h2 id="drivers">What drives the odds</h2>
+<p>Stage matters most. This is the share of projects that reached commercial operation within 12 and 24 months, by their stage at the start of the year (2020-2025, all four markets).</p>
+<div id="stage" class="viz"><p class="note">Loading…</p></div>
+<p>When projects do come online, they are usually late against the date they had listed. Months between the proposed date (as of the start of the year) and the actual start of commercial operation, for projects that came online within two years:</p>
+<div id="delay" class="viz"><p class="note">Loading…</p></div>
+
+<h2 id="score">How well it works</h2>
+<h3>Live record</h3>
+<p>Each market's forecast is frozen when it is made and checked against what the grid operator later reports. A 12-month window has to close before it can be scored, so the first full result is due in early 2028. Until then this table shows how many projects have come online so far against how many were expected.</p>
+<div id="live"><p class="note">Loading…</p></div>
+<h3>Backtest</h3>
+<p>The same model run on past years, using only what was known at the start of each year. The score is the Brier score: the average squared gap between the chance given and what happened (1 if the project came online, 0 if not), so lower is better. The comparison is the simplest honest alternative: the historical share of similar projects (same market, stage, technology and queue year) that came online.</p>
+<div id="bt"><p class="note">Loading…</p></div>
+<p class="note">The PJM, CAISO and SPP years 2023-2025 were looked at several times while the model was being built, so these numbers flatter it; the live record above is the real test, and its pass mark was written down before the first forecast (<a href={`${REPO}/blob/main/docs/live_gate.md`}>live_gate.md</a>).</p>
+<p>Are the chances honest? Projects grouped by the chance the model gave them, next to the share that actually came online within 12 months (PJM, CAISO and SPP, 2023-2025).</p>
+<div id="cal" class="viz"><p class="note">Loading…</p></div>
+
+<h2 id="method">How it works</h2>
+<ul class="fc">
+<li><b>Inputs.</b> Each grid operator's public queue file: stage, proposed commercial operation date, technology, size, location, how long the project has been queued, and whether its date has slipped. ERCOT's monthly generation interconnection status report adds milestones such as permits and financial security.</li>
+<li><b>Starting point.</b> The historical share of similar projects that came online, from Berkeley Lab's yearly queue snapshots (2020-2025) and the operators' own records of what was built or withdrawn.</li>
+<li><b>Adjustment.</b> For projects with a signed agreement, a statistical model moves that share up or down using the proposed date, the slip, time in queue and size, without changing the market's overall expected total. ERCOT uses a model fitted monthly on its own status reports.</li>
+<li><b>Time windows.</b> The 6-month chance is never above the 12-month chance, and the 12-month never above the 24-month.</li>
+<li><b>Frozen.</b> Each month's forecasts are written once and never edited; the file hashes and dates are in the <a href={`${REPO}/tree/main/data/forecasts`}>public repository</a>, with the model and the pass mark fixed before the first forecast.</li>
+</ul>
+
+<h2 id="limits">Limitations</h2>
+<ul class="fc">
+<li>A research record, not development, investment or trading advice.</li>
+<li>Only what the queues publish is used: no information on financing, offtake contracts, land or permits beyond what ERCOT reports.</li>
+<li>Queue files can lag: a project listed as "in study" may already have signed its agreement.</li>
+<li>Covers PJM, CAISO, SPP and ERCOT. MISO, NYISO and ISO-NE are not forecast.</li>
+<li>Each year gives a few dozen completions per market, so one year of live results can be lucky or unlucky.</li>
+</ul>
+<p class="note" id="foot">Data: PJM, CAISO, SPP and ERCOT public queue files; Lawrence Berkeley National Laboratory and GridTracker, <i>Queued Up</i> (CC BY 4.0). Forecast files and code: <a href={REPO}>github.com/cuttin/iso-queue-watch</a>.</p>
+<noscript><p class="note">The live numbers need JavaScript. The files are at <a href={`${DATA}/projects.csv`}>projects.csv</a> and <a href={`${DATA}/summary.json`}>summary.json</a>.</p></noscript>
+</div>
+
+<script is:inline>
+(function () {
+  var root = document.getElementById('qw');
+  var src = new URLSearchParams(location.search).get('data') || root.dataset.src;
+  var ISOS = ['PJM', 'CAISO', 'SPP', 'ERCOT'];
+  var GROUPS = ['Solar', 'Wind', 'Battery', 'Gas', 'Other'];
+  var NS = 'http://www.w3.org/2000/svg';
+  function $(id) { return document.getElementById(id); }
+  function node(t, a) { var e = document.createElementNS(NS, t); for (var k in a) e.setAttribute(k, a[k]); return e; }
+  function esc(s) { return String(s == null ? '' : s).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); }
+  function fmt(n, d) { return n == null || isNaN(n) ? '' : Number(n).toLocaleString('en-US', { maximumFractionDigits: d || 0, minimumFractionDigits: d || 0 }); }
+  function pct(p, d) { if (p == null || isNaN(p)) return ''; if (p > 0 && p < 0.001) return '<0.1%'; return (100 * p).toFixed(d == null ? 1 : d) + '%'; }
+  function csv(txt) {                                                     // quoted-field CSV -> array of objects
+    var rows = [], i = 0, f = '', r = [], q = false;
+    for (; i < txt.length; i++) {
+      var c = txt[i];
+      if (q) { if (c === '"' && txt[i + 1] === '"') { f += '"'; i++; } else if (c === '"') q = false; else f += c; }
+      else if (c === '"') q = true; else if (c === ',') { r.push(f); f = ''; }
+      else if (c === '\n') { r.push(f); rows.push(r); r = []; f = ''; } else if (c !== '\r') f += c;
+    }
+    if (f || r.length) { r.push(f); rows.push(r); }
+    var h = rows.shift();
+    return rows.filter(function (x) { return x.length === h.length; }).map(function (x) { var o = {}; h.forEach(function (k, j) { o[k] = x[j]; }); return o; });
+  }
+  function tipOn(box) { var t = document.createElement('div'); t.className = 'tip'; t.hidden = true; box.appendChild(t); return t; }
+  function showTip(tip, box, ev, html) {
+    tip.innerHTML = html; tip.hidden = false;
+    var b = box.getBoundingClientRect(), x = ev.clientX - b.left + 12, y = ev.clientY - b.top + 12;
+    if (x + tip.offsetWidth > b.width) x = ev.clientX - b.left - tip.offsetWidth - 12;
+    tip.style.left = x + 'px'; tip.style.top = y + 'px';
+  }
+  function width(box) { return Math.max(320, Math.min(720, box.clientWidth || 720)); }
+  function tableView(rows, head) {
+    var t = '<details><summary>Table view</summary><div class="tblwrap"><table class="tbl"><thead><tr>' +
+      head.map(function (h) { return '<th' + (h.n ? ' class="n"' : '') + '>' + h.t + '</th>'; }).join('') + '</tr></thead><tbody>';
+    rows.forEach(function (r) { t += '<tr>' + r.map(function (v, j) { return '<td' + (head[j].n ? ' class="n"' : '') + '>' + v + '</td>'; }).join('') + '</tr>'; });
+    return t + '</tbody></table></div></details>';
+  }
+  function legend(items) {
+    return '<div class="leg">' + items.map(function (it) { return '<span><i style="width:12px;height:12px;border-radius:2px;background:' + it[1] + '"></i>' + it[0] + '</span>'; }).join('') + '</div>';
+  }
+
+  // Next 12 months: table + MW stacked bars by technology (one bar per market)
+  function nextBlock(S) {
+    var t = '<table class="tbl"><thead><tr><th>Market</th><th>Forecast date</th><th class="n">Projects in queue</th><th class="n">With signed agreement</th><th class="n">Expected online in 12 months</th><th class="n">Expected MW online</th></tr></thead><tbody>';
+    ISOS.forEach(function (e) {
+      var v = S.iso[e]; if (!v) return;
+      var signed = (v.by_stage['Signed agreement'] || 0) + (v.by_stage['Energizing or testing'] || 0);
+      var mw = 0; for (var k in v.expected_mw_12m) mw += v.expected_mw_12m[k];
+      t += '<tr><td>' + e + '</td><td>' + v.origin + '</td><td class="n">' + fmt(v.projects) + '</td><td class="n">' + fmt(signed) + '</td><td class="n">' + fmt(v.expected_online_12m, 0) +
+        '</td><td class="n">' + fmt(mw) + '</td></tr>';
+    });
+    $('next-tbl').innerHTML = t + '</tbody></table><p class="note">PJM, CAISO and SPP forecasts are made from each operator\'s file at the end of the month; ERCOT\'s from its monthly status report (month shown).</p>';
+    var box = $('mw'); box.innerHTML = '';
+    var cols = ['var(--s1)', 'var(--s3)', 'var(--s2)', 'var(--s4)', 'var(--s5)'];
+    box.insertAdjacentHTML('beforeend', legend(GROUPS.map(function (g, i) { return [g, cols[i]]; })));
+    var W = width(box), rowH = 34, m = { l: 64, r: 70, t: 4, b: 28 }, H = m.t + m.b + rowH * ISOS.length, iw = W - m.l - m.r;
+    var tot = {}, max = 0;
+    ISOS.forEach(function (e) { var s = 0; GROUPS.forEach(function (g) { s += (S.iso[e] && S.iso[e].expected_mw_12m[g]) || 0; }); tot[e] = s; max = Math.max(max, s); });
+    var step = max > 12000 ? 4000 : max > 6000 ? 2000 : 1000, top = Math.ceil(max / step) * step;
+    var svg = node('svg', { viewBox: '0 0 ' + W + ' ' + H, role: 'img', 'aria-label': 'Expected megawatts coming online within 12 months, by market and technology' });
+    for (var g = 0; g <= top; g += step) {
+      var x = m.l + g / top * iw;
+      svg.appendChild(node('line', { x1: x, x2: x, y1: m.t, y2: H - m.b, stroke: 'var(--grid)' }));
+      var tx = node('text', { x: x, y: H - 8, 'text-anchor': 'middle', 'font-size': 12, fill: 'var(--muted)' }); tx.textContent = fmt(g); svg.appendChild(tx);
+    }
+    var tip = tipOn(box);
+    ISOS.forEach(function (e, i) {
+      var y = m.t + i * rowH + 7, x = m.l, v = S.iso[e]; if (!v) return;
+      var lab = node('text', { x: m.l - 8, y: y + 14, 'text-anchor': 'end', 'font-size': 13, fill: 'var(--ink)' }); lab.textContent = e; svg.appendChild(lab);
+      var segs = GROUPS.map(function (gname, j) { return [gname, v.expected_mw_12m[gname] || 0, cols[j]]; }).filter(function (s) { return s[1] > 0; });
+      segs.forEach(function (s, j) {
+        var w = s[1] / top * iw, last = j === segs.length - 1, gap = last ? 0 : 2;
+        if (w - gap <= 0) { x += w; return; }
+        var r = node('path', { d: last ? 'M' + x + ',' + y + 'h' + (w - 4) + 'a4,4 0 0 1 4,4v12a4,4 0 0 1 -4,4h' + (-(w - 4)) + 'z' : 'M' + x + ',' + y + 'h' + (w - gap) + 'v20h' + (-(w - gap)) + 'z', fill: s[2] });
+        r.addEventListener('mousemove', function (ev) { showTip(tip, box, ev, '<b>' + e + ' · ' + s[0] + '</b><br>' + fmt(s[1]) + ' MW expected online in 12 months'); });
+        r.addEventListener('mouseleave', function () { tip.hidden = true; });
+        svg.appendChild(r); x += w;
+      });
+      var tl = node('text', { x: x + 6, y: y + 14, 'font-size': 12, fill: 'var(--ink)' }); tl.textContent = fmt(tot[e]) + ' MW'; svg.appendChild(tl);
+    });
+    box.appendChild(svg);
+    box.insertAdjacentHTML('beforeend', '<p class="note">Expected megawatts = chance of coming online within 12 months times the project\'s size, added up. Hybrid projects count under their generating technology (solar plus storage under Solar).</p>' +
+      tableView(ISOS.filter(function (e) { return S.iso[e]; }).map(function (e) { return [e].concat(GROUPS.map(function (gname) { return fmt(S.iso[e].expected_mw_12m[gname] || 0); })).concat([fmt(tot[e])]); }),
+        [{ t: 'Market' }].concat(GROUPS.map(function (gname) { return { t: gname + ', MW', n: 1 }; })).concat([{ t: 'Total, MW', n: 1 }])));
+  }
+
+  // Project lookup
+  function finder(P) {
+    var box = $('find'), iso = 'All', q = '', shown = 15;
+    box.innerHTML = '<div class="ctl"><input type="search" placeholder="Name, queue ID, county or state" aria-label="Search projects"> ' +
+      ['All'].concat(ISOS).map(function (e) { return '<button type="button" data-iso="' + e + '"' + (e === 'All' ? ' class="on"' : '') + '>' + e + '</button>'; }).join('') + '</div><div class="tblwrap"></div><p class="note"></p>';
+    var inp = box.querySelector('input'), wrap = box.querySelector('.tblwrap'), note = box.querySelector('p.note');
+    P.forEach(function (r) { var s = (r.name + ' ' + r.id + ' ' + r.county + ' ' + r.state + ' ' + r.tech).toLowerCase(); r._t = s.split(/\s+/).concat(s.split(/[^a-z0-9]+/)).filter(Boolean); ['p6', 'p12', 'p24', 'mw'].forEach(function (k) { r[k] = parseFloat(r[k]); }); });
+    P.sort(function (a, b) { return b.p12 - a.p12; });
+    function render() {
+      var words = q.toLowerCase().split(/\s+/).filter(Boolean);
+      var F = P.filter(function (r) { return (iso === 'All' || r.iso === iso) && words.every(function (w) { return r._t.some(function (t) { return t.indexOf(w) === 0; }); }); });
+      var t = '<table class="tbl"><thead><tr><th>Project</th><th>Type</th><th>Stage</th><th>Proposed date</th><th>Within 12 months</th><th class="n">Within 24 months</th></tr></thead><tbody>';
+      F.slice(0, shown).forEach(function (r) {
+        t += '<tr title="Within 6 months: ' + pct(r.p6) + '"><td>' + esc(r.name) + '<br><span class="note">' + r.iso + ' ' + esc(r.id) + ' · ' + esc([r.county, r.state].filter(Boolean).join(', ')) +
+          '</span></td><td>' + esc(r.tech) + '<br><span class="note">' + fmt(r.mw) + ' MW</span></td><td>' + esc(r.stage) + '</td><td>' + esc(r.proposed_cod) +
+          '</td><td class="p"><span class="bar" style="width:' + Math.max(1, Math.round(r.p12 * 50)) + 'px"></span>' + pct(r.p12, 0) + '</td><td class="n">' + pct(r.p24, 0) + '</td></tr>';
+      });
+      wrap.innerHTML = t + '</tbody></table>';
+      var orig = {}; P.forEach(function (r) { orig[r.iso] = r.origin; });
+      note.innerHTML = 'Showing ' + Math.min(shown, F.length) + ' of ' + fmt(F.length) + ' matching projects, highest 12-month chance first' +
+        (F.length > shown ? ' · <a href="#" data-more="1">show 50 more</a>' : '') + '. Forecast dates: ' + ISOS.map(function (e) { return e + ' ' + (orig[e] || 'n/a'); }).join(', ') +
+        '. SPP lists no project names; the point of connection is shown instead. Hover a row for the 6-month chance; <a href="' + src + '/projects.csv">download all (CSV)</a> for every column.';
+    }
+    inp.addEventListener('input', function () { q = inp.value; shown = 15; render(); });
+    box.querySelectorAll('button[data-iso]').forEach(function (b) {
+      b.addEventListener('click', function () { iso = b.dataset.iso; shown = 15; box.querySelectorAll('button[data-iso]').forEach(function (x) { x.classList.toggle('on', x === b); }); render(); });
+    });
+    note.addEventListener('click', function (ev) { if (ev.target.dataset.more) { ev.preventDefault(); shown += 50; render(); } });
+    render();
+  }
+
+  // Stage chart: two panels (In study, Signed agreement), the four markets on x, two bars each (12 and 24 months)
+  function stageChart(B) {
+    var box = $('stage'); box.innerHTML = legend([['within 12 months', 'var(--s1)'], ['within 24 months', 'var(--s2)']]);
+    var grid = document.createElement('div'); grid.className = 'multi'; box.appendChild(grid);
+    var names = { EARLY: 'Early (not yet studied)', STUDY: 'In study', IA: 'Signed agreement' }, tip = tipOn(box), rows = [];
+    function get(e, st) { return B.stage_rates.filter(function (r) { return r.iso === e && r.stage === st; })[0]; }
+    var max = 0; B.stage_rates.forEach(function (r) { if (r.n24 >= 30) max = Math.max(max, r.rate24); });
+    var top = Math.ceil(max * 10) / 10;
+    ['STUDY', 'IA'].forEach(function (st) {
+      var cell = document.createElement('div'); cell.innerHTML = '<h4>' + names[st] + '</h4>'; grid.appendChild(cell);
+      var W = 300, H = 170, m = { l: 36, r: 6, t: 14, b: 24 }, iw = W - m.l - m.r, ih = H - m.t - m.b, gw = iw / ISOS.length;
+      var svg = node('svg', { viewBox: '0 0 ' + W + ' ' + H, role: 'img', 'aria-label': names[st] + ': share online within 12 and 24 months by market' });
+      [0, top / 2, top].forEach(function (g) {
+        var y = m.t + ih - g / top * ih;
+        svg.appendChild(node('line', { x1: m.l, x2: W - m.r, y1: y, y2: y, stroke: 'var(--grid)' }));
+        var tx = node('text', { x: m.l - 4, y: y + 4, 'text-anchor': 'end', 'font-size': 11, fill: 'var(--muted)' }); tx.textContent = Math.round(g * 100) + '%'; svg.appendChild(tx);
+      });
+      ISOS.forEach(function (e, i) {
+        var r = get(e, st), cx = m.l + gw * i + gw / 2;
+        var lab = node('text', { x: cx, y: H - 6, 'text-anchor': 'middle', 'font-size': 11, fill: 'var(--ink)' }); lab.textContent = e; svg.appendChild(lab);
+        if (!r) return;
+        [['rate12', 'var(--s1)', 12, -1], ['rate24', 'var(--s2)', 24, 1]].forEach(function (b) {
+          var v = r[b[0]]; if (v == null || r['n' + b[2]] < 30) return;
+          var h = Math.max(2, v / top * ih), x = cx + (b[3] < 0 ? -17 : 1), w = 16, k = Math.min(4, h / 2);
+          var p = node('path', { d: 'M' + x + ',' + (m.t + ih) + 'v' + (-(h - k)) + 'a' + k + ',' + k + ' 0 0 1 ' + k + ',' + (-k) + 'h' + (w - 2 * k) + 'a' + k + ',' + k + ' 0 0 1 ' + k + ',' + k + 'v' + (h - k) + 'z', fill: b[1] });
+          p.addEventListener('mousemove', function (ev) { showTip(tip, box, ev, '<b>' + e + ' · ' + names[st] + '</b><br>' + pct(v) + ' online within ' + b[2] + ' months<br>' + fmt(r['n' + b[2]]) + ' project-years'); });
+          p.addEventListener('mouseleave', function () { tip.hidden = true; });
+          svg.appendChild(p);
+          if (st === 'IA') { var vl = node('text', { x: x + w / 2, y: m.t + ih - h - 4, 'text-anchor': 'middle', 'font-size': 10, fill: 'var(--ink)' }); vl.textContent = Math.round(v * 100) + '%'; svg.appendChild(vl); }
+        });
+      });
+      cell.appendChild(svg);
+    });
+    ISOS.forEach(function (e) { ['EARLY', 'STUDY', 'IA'].forEach(function (st) { var r = get(e, st); if (r && r.n12 >= 30) rows.push([e, names[st], pct(r.rate12), r.n24 >= 30 ? pct(r.rate24) : '', fmt(r.n12)]); }); });
+    box.insertAdjacentHTML('beforeend', '<p class="note">A signed interconnection agreement is the big step: in study, under 1% of projects come online within a year in every market. ERCOT lists only projects that have asked for a full interconnection study, so it has no early stage; the early stage (CAISO, PJM) is in the table view.</p>' +
+      tableView(rows, [{ t: 'Market' }, { t: 'Stage' }, { t: 'Within 12 months', n: 1 }, { t: 'Within 24 months', n: 1 }, { t: 'Project-years', n: 1 }]));
+  }
+
+  // Delay histogram (all four markets) + per-market medians
+  function delayChart(B) {
+    var box = $('delay'); box.innerHTML = '';
+    var all = B.delay.by_iso['All four'], bins = B.delay.bins, n = all.n, tip = tipOn(box);
+    var W = width(box), H = 230, m = { l: 40, r: 8, t: 8, b: 46 }, iw = W - m.l - m.r, ih = H - m.t - m.b;
+    var max = Math.max.apply(null, all.counts), step = max > 300 ? 100 : 50, top = Math.ceil(max / step) * step;
+    var svg = node('svg', { viewBox: '0 0 ' + W + ' ' + H, role: 'img', 'aria-label': 'Months late against the proposed date, projects that came online' });
+    for (var g = 0; g <= top; g += step) {
+      var y = m.t + ih - g / top * ih;
+      svg.appendChild(node('line', { x1: m.l, x2: W - m.r, y1: y, y2: y, stroke: 'var(--grid)' }));
+      var tx = node('text', { x: m.l - 6, y: y + 4, 'text-anchor': 'end', 'font-size': 12, fill: 'var(--muted)' }); tx.textContent = g; svg.appendChild(tx);
+    }
+    var bw = iw / bins.length;
+    bins.forEach(function (b, i) {
+      var v = all.counts[i], h = Math.max(1, v / top * ih), x = m.l + i * bw + 3, w = bw - 6;
+      var early = i < 2;
+      var p = node('path', { d: 'M' + x + ',' + (m.t + ih) + 'v' + (-Math.max(0, h - 4)) + 'a4,4 0 0 1 4,-4h' + (w - 8) + 'a4,4 0 0 1 4,4v' + Math.max(0, h - 4) + 'z', fill: early ? 'var(--s3)' : 'var(--s2)' });
+      p.addEventListener('mousemove', function (ev) { showTip(tip, box, ev, '<b>' + b + ' months</b><br>' + fmt(v) + ' projects (' + pct(v / n, 0) + ')'); });
+      p.addEventListener('mouseleave', function () { tip.hidden = true; });
+      svg.appendChild(p);
+      var parts = b.split(' ');
+      var l1 = node('text', { x: x + w / 2, y: H - 28, 'text-anchor': 'middle', 'font-size': 11, fill: 'var(--ink)' });
+      l1.textContent = b.replace(/ (early|late)$/, ''); svg.appendChild(l1);
+      var l2 = node('text', { x: x + w / 2, y: H - 14, 'text-anchor': 'middle', 'font-size': 11, fill: 'var(--muted)' }); l2.textContent = parts[parts.length - 1]; svg.appendChild(l2);
+    });
+    box.insertAdjacentHTML('beforeend', legend([['earlier than proposed', 'var(--s3)'], ['later than proposed', 'var(--s2)']]));
+    box.appendChild(svg);
+    var rows = ['PJM', 'CAISO', 'SPP', 'ERCOT', 'All four'].map(function (e) { var v = B.delay.by_iso[e]; return [e, fmt(v.n), pct(v.share_late, 0), fmt(v.median_late_m, 1)]; });
+    var t = '<table class="tbl"><thead><tr><th>Market</th><th class="n">Projects</th><th class="n">Came online later than proposed</th><th class="n">Typical delay, months (median)</th></tr></thead><tbody>';
+    rows.forEach(function (r) { t += '<tr><td>' + r[0] + '</td><td class="n">' + r[1] + '</td><td class="n">' + r[2] + '</td><td class="n">' + r[3] + '</td></tr>'; });
+    box.insertAdjacentHTML('beforeend', t + '</tbody></table>' + tableView(bins.map(function (b, i) { return [b, fmt(all.counts[i])]; }), [{ t: 'Months against proposed date' }, { t: 'Projects', n: 1 }]));
+    var sl = document.querySelector('[data-k="share_late"]'), md = document.querySelector('[data-k="median_late"]');
+    if (sl) sl.textContent = pct(all.share_late, 0); if (md) md.textContent = fmt(all.median_late_m, 0) + ' months';
+  }
+
+  // Backtest score table
+  function btTable(B) {
+    var t = '<table class="tbl"><thead><tr><th>Market</th><th>Tested on</th><th class="n">Came online</th><th class="n">Model expected</th><th class="n">Better than comparison</th></tr></thead><tbody>';
+    B.scores.forEach(function (s) {
+      t += '<tr><td>' + s.iso + '</td><td>' + (s.iso === 'ERCOT' ? 'each month, 2023-01 to 2025-11' : 'start of 2023, 2024, 2025') + '</td><td class="n">' + fmt(s.cod) + '</td><td class="n">' + fmt(s.expected) +
+        '</td><td class="n">' + pct(s.gain) + '</td></tr>';
+    });
+    $('bt').innerHTML = t + '</tbody></table>' + tableView(B.scores.map(function (s) { return [s.iso, fmt(s.n), s.brier_model.toFixed(4), s.brier_baseline.toFixed(4)]; }),
+      [{ t: 'Market' }, { t: 'Project-years', n: 1 }, { t: 'Brier, model', n: 1 }, { t: 'Brier, comparison', n: 1 }]) + '<p class="note">&quot;Better than comparison&quot; = how much lower the model\'s Brier score is. ERCOT\'s comparison is the historical share by technology, stage and months to the proposed date; its test runs monthly, so each project counts once per month.</p>';
+  }
+
+  // Calibration: per chance band, the average chance given next to the share that came online
+  function calChart(B) {
+    var box = $('cal'); box.innerHTML = legend([['average chance given', 'var(--s1)'], ['share that came online', 'var(--s2)']]);
+    var C = B.calibration.filter(function (c) { return c.n >= 20; }), tip = tipOn(box);
+    function band(c) { var a = c.bin.split('-').map(Number); return a[0] === 0 ? 'under ' + Math.round(a[1] * 100) + '%' : Math.round(a[0] * 100) + '-' + Math.round(a[1] * 100) + '%'; }
+    var W = width(box), H = 230, m = { l: 40, r: 8, t: 14, b: 40 }, iw = W - m.l - m.r, ih = H - m.t - m.b, top = 0.4, gw = iw / C.length;
+    var svg = node('svg', { viewBox: '0 0 ' + W + ' ' + H, role: 'img', 'aria-label': 'Chance given against share that came online, by chance band' });
+    [0, 0.1, 0.2, 0.3, 0.4].forEach(function (g) {
+      var y = m.t + ih - g / top * ih;
+      svg.appendChild(node('line', { x1: m.l, x2: W - m.r, y1: y, y2: y, stroke: 'var(--grid)' }));
+      var tx = node('text', { x: m.l - 6, y: y + 4, 'text-anchor': 'end', 'font-size': 12, fill: 'var(--muted)' }); tx.textContent = Math.round(g * 100) + '%'; svg.appendChild(tx);
+    });
+    C.forEach(function (c, i) {
+      var cx = m.l + gw * i + gw / 2, w = Math.min(18, gw / 2 - 4);
+      [[c.mean_p, 'var(--s1)', -1], [c.observed, 'var(--s2)', 1]].forEach(function (b) {
+        var h = Math.max(2, Math.min(b[0], top) / top * ih), x = cx + (b[2] < 0 ? -w - 1 : 1), k = Math.min(4, h / 2);
+        var p = node('path', { d: 'M' + x + ',' + (m.t + ih) + 'v' + (-(h - k)) + 'a' + k + ',' + k + ' 0 0 1 ' + k + ',' + (-k) + 'h' + (w - 2 * k) + 'a' + k + ',' + k + ' 0 0 1 ' + k + ',' + k + 'v' + (h - k) + 'z', fill: b[1] });
+        p.addEventListener('mousemove', function (ev) { showTip(tip, box, ev, '<b>Chance band ' + band(c) + '</b><br>' + pct(c.mean_p) + ' given on average<br>' + pct(c.observed) + ' came online (' + fmt(c.cod) + ' of ' + fmt(c.n) + ')'); });
+        p.addEventListener('mouseleave', function () { tip.hidden = true; });
+        svg.appendChild(p);
+      });
+      var l1 = node('text', { x: cx, y: H - 22, 'text-anchor': 'middle', 'font-size': 11, fill: 'var(--ink)' }); l1.textContent = band(c); svg.appendChild(l1);
+      var l2 = node('text', { x: cx, y: H - 8, 'text-anchor': 'middle', 'font-size': 10, fill: 'var(--muted)' }); l2.textContent = fmt(c.n) + ' proj.'; svg.appendChild(l2);
+    });
+    box.appendChild(svg);
+    box.insertAdjacentHTML('beforeend', '<p class="note">Where the two bars match, the chances meant what they said. Low chances were honest, which covers most projects. In the middle the model was off in both directions: projects given 5-10% came online 3% of the time, and those given 20-30% came online 38% of the time (122 projects); the 30-50% band holds only 27 projects. The live record will show whether that holds.</p>' +
+      tableView(C.map(function (c) { return [band(c), pct(c.mean_p), pct(c.observed), fmt(c.cod), fmt(c.n)]; }), [{ t: 'Chance band' }, { t: 'Average chance given', n: 1 }, { t: 'Share that came online', n: 1 }, { t: 'Came online', n: 1 }, { t: 'Projects', n: 1 }]));
+  }
+
+  // Live record from the scorecard (12-month rows; ERCOT and the per-market rows)
+  function liveTable(S) {
+    var rows = S.scorecard.filter(function (r) { return Number(r.h) === 12 && r.entity !== 'ALL'; });
+    if (!rows.length) { $('live').innerHTML = '<p class="note">No forecasts scored yet.</p>'; return; }
+    var t = '<table class="tbl"><thead><tr><th>Market</th><th>Forecast made</th><th>Window ends</th><th class="n">Came online so far</th><th class="n">Expected by the end</th><th>Result</th></tr></thead><tbody>';
+    rows.forEach(function (r) {
+      var o = String(r.origin), end;
+      if (/^\d{4}-\d{2}$/.test(o)) { var d = new Date(o + '-01T00:00:00Z'); d.setUTCMonth(d.getUTCMonth() + 13); d.setUTCDate(0); end = d.toISOString().slice(0, 10); }
+      else { var d2 = new Date(o + 'T00:00:00Z'); d2.setUTCFullYear(d2.getUTCFullYear() + 1); end = d2.toISOString().slice(0, 10); }
+      var res = 'when the window ends';
+      if (r.brier_model != null && r.brier_L != null) { var g = 1 - r.brier_model / r.brier_L; res = pct(Math.abs(g)) + (g >= 0 ? ' better' : ' worse') + ' than comparison'; }
+      t += '<tr><td>' + r.entity + '</td><td>' + o + '</td><td>' + end + '</td><td class="n">' + fmt(r.cod_so_far) + '</td><td class="n">' + fmt(r.expected_cod_model, 0) + '</td><td>' + res + '</td></tr>';
+    });
+    $('live').innerHTML = '<div class="tblwrap">' + t + '</tbody></table></div><p class="note">Last update ' + S.run_utc + ' UTC' + (S.problems && S.problems.length ? ' (the run reported problems; some numbers may be from the previous month)' : '') +
+      '. One row per frozen forecast; monthly forecasts are added as they are made.</p>';
+  }
+
+  Promise.all([fetch(src + '/summary.json', { cache: 'no-cache' }).then(function (r) { return r.json(); }),
+               fetch(src + '/backtest.json', { cache: 'no-cache' }).then(function (r) { return r.json(); }),
+               fetch(src + '/projects.csv', { cache: 'no-cache' }).then(function (r) { return r.text(); })])
+    .then(function (v) {
+      var S = v[0], B = v[1], P = csv(v[2]);
+      [[nextBlock, S], [finder, P], [stageChart, B], [delayChart, B], [liveTable, S], [btTable, B], [calChart, B]].forEach(function (f) {
+        try { f[0](f[1]); } catch (e) { console.error(e); }
+      });
+    })
+    .catch(function () { ['next-tbl', 'mw', 'find', 'stage', 'delay', 'live', 'bt', 'cal'].forEach(function (id) { $(id).innerHTML = '<p class="note">The data could not be loaded.</p>'; }); });
+})();
+</script>
+</Base>

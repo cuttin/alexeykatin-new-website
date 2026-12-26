@@ -8,6 +8,14 @@
 - The only link into `/memories/` is the "old travel notes" link on `/about/`. No menu item and no home-page link.
   The memories pages have no menu at all. They are still in the sitemap and indexable (deliberate).
 - Never link lakeoutlook or crossingforecast from this site.
+- `/projects/queue-watch/`: live interconnection-queue forecasts (PJM, CAISO, SPP, ERCOT). The page is static; its
+  script fetches `summary.json`, `backtest.json` and `projects.csv` from
+  `https://raw.githubusercontent.com/cuttin/iso-queue-watch/main/data/public` (the public repo's monthly job writes
+  them; raw.githubusercontent.com allows cross-origin GET, so no R2 bucket). `?data=<url>` points the page at another
+  copy for local testing (a CORS file server on the PC). The site is not rebuilt for data updates. Charts use the site
+  `.viz` colors plus `--s4`/`--s5` (palette slots 4-5, validated on #fff and #0e0f11 with the dataviz validator; light
+  mode is below 3:1 for three colors, so every chart has a table view). The incumbent model on ercotqueue.com is never
+  named on the page (Alex, 2026-12-26).
 - `/projects/ercot-12cp/`: live ERCOT 12CP peak-day forecast. The page is static; its script fetches `latest.json`, `retro.json`, `history.json`,
   `status.json` and `scorecard.csv` from `https://data.alexeykatin.xyz/ercot-12cp/` (R2 bucket `public-data` on this
   site's Cloudflare account, custom domain, CORS GET from https://alexeykatin.xyz only, so it does not load on
